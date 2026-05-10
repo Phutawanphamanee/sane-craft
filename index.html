@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sene Craft Ice Cream</title>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --deep-green: #2E3B2F; --brushed-gold: #D4AF37; --warm-cream: #F3EAD4; --bg: #F8F4E9; }
+        body { font-family: 'Prompt', sans-serif; background-color: var(--bg); margin: 0; padding-bottom: 180px; color: #333; overflow-x: hidden; }
+        
+        .header { background: var(--deep-green); padding: 30px; text-align: center; border-bottom: 5px solid var(--brushed-gold); position: sticky; top: 0; z-index: 1000; }
+        .header h1 { color: var(--warm-cream); margin: 0; font-size: 1.5rem; letter-spacing: 2px; }
+        .table-badge { background: var(--brushed-gold); color: var(--deep-green); padding: 4px 15px; border-radius: 20px; font-size: 0.8rem; margin-top: 10px; display: inline-block; font-weight: 600; }
+
+        .container { max-width: 600px; margin: 10px auto; padding: 0 15px; }
+        .category-title { background: var(--deep-green); color: var(--warm-cream); padding: 8px 20px; border-radius: 50px; margin: 25px 0 12px; font-weight: 600; font-size: 0.9rem; display: inline-block; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        .menu-item { background: white; padding: 18px; border-radius: 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #eee; }
+        .menu-info { flex: 1; padding-right: 10px; }
+        .menu-info h3 { margin: 0; font-size: 0.95rem; color: var(--deep-green); line-height: 1.4; }
+        .menu-info p { margin: 4px 0 0; color: #777; font-size: 0.75rem; font-weight: 300; }
+        .price { color: var(--brushed-gold); font-weight: 600; font-size: 1rem; margin-top: 5px; display: block; }
+
+        .qty-controls { display: flex; align-items: center; background: #f5f5f5; border-radius: 30px; padding: 5px; }
+        .qty-btn { border: none; background: white; width: 28px; height: 28px; border-radius: 50%; font-size: 1rem; cursor: pointer; color: var(--deep-green); box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-weight: bold; }
+        .add-btn { background: var(--deep-green); color: var(--warm-cream); border: none; padding: 10px 18px; border-radius: 12px; cursor: pointer; font-family: 'Prompt'; font-weight: 600; margin-left: 8px; font-size: 0.9rem; }
+
+        /* 🛒 Floating Cart Bar */
+        .cart-summary-bar { 
+            position: fixed; bottom: 0; width: 100%; background: white; 
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.15); z-index: 1001;
+            border-radius: 30px 30px 0 0; padding: 20px; box-sizing: border-box;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform: translateY(100%); 
+        }
+        .cart-summary-bar.active { transform: translateY(0); }
+        
+        .mini-cart-list { max-height: 120px; overflow-y: auto; margin-bottom: 15px; font-size: 0.85rem; color: #555; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .mini-item { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 2px 0; }
+
+        .cart-footer { display: flex; justify-content: space-between; align-items: center; }
+        .total-amount { display: block; font-size: 1.4rem; font-weight: 600; color: var(--deep-green); }
+        .btn-submit-order { 
+            background: var(--deep-green); color: var(--warm-cream); border: none; 
+            padding: 14px 35px; border-radius: 15px; font-size: 1rem; 
+            font-weight: 600; cursor: pointer; box-shadow: 0 4px 15px rgba(46, 59, 47, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🍦 SENE CRAFT ICE CREAM</h1>
+    <div id="table-display" class="table-badge">📍 โต๊ะที่: กำลังโหลด...</div>
+</div>
+
+<div class="container" id="menu-container"></div>
+
+<div class="cart-summary-bar" id="cart-summary-bar">
+    <div style="text-align: center; margin-bottom: 10px; color: #ccc;">⎯⎯⎯⎯</div>
+    <div class="mini-cart-list" id="mini-cart-list"></div>
+    <div class="cart-footer">
+        <div class="total-info">
+            <span style="font-size: 0.75rem; color: #888; display: block;">ยอดรวม</span>
+            <span class="total-amount" id="cart-total-price">฿0</span>
+        </div>
+        <button class="btn-submit-order" onclick="submitOrder()">ส่งออเดอร์ไปที่ครัว</button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, push, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = { databaseURL: "https://sene-craft-icecream-default-rtdb.asia-southeast1.firebasedatabase.app/" };
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let tableNo = urlParams.get('table') || "0 (Walk-in)";
+    document.getElementById('table-display').innerText = "📍 โต๊ะที่: " + tableNo;
+
+    const menuData = [
+        { cat: "✨ เสน่ห์คราฟท์ (Signature)", items: [
+            {n: "กะทินวลทอง", d: "กะทิไข่แดงเค็ม"}, {n: "มยุราภิรมย์", d: "กะทิใส่ขี้ออดมะพร้าว"},
+            {n: "ข้าวโอ๊ตสาหร่าย", d: "สาหร่ายเตา"}, {n: "สะเอียบเรซิ่น", d: "สาโทหมักลูกเกด"},
+            {n: "ทุเรียนภูเขาไฟ", d: "จากศรีสะเกษ (ตามฤดูกาล)"}, {n: "White Forest", d: "เบสไวท์ช็อค + แยมเชอร์รี่สาโทโกโก้"},
+            {n: "Marble Strawberry", d: "สตรอว์เบอร์รี่สด + มาเบิ้ลเค้ก"}, {n: "Salted Caramel Macadamia", d: ""},
+            {n: "Heavenly Almond", d: ""}, {n: "ล้านนานัตโตะ", d: "เบสนมข้าวกล้องผสมนัตโตะและแอ่บถั่วเน่า"}
+        ]},
+        { cat: "🌸 คราฟท์ดอกไม้ (Flower Craft)", items: [
+            {n: "นวลมาลีสี่ทิศ", d: "ดอกอูน หอมหมื่นลี้ เก๊กฮวย ดาวเรือง"}, 
+            {n: "พิกุลชมพู", d: "ดอกกุหลาบและดอกคาโมมายล์"}
+        ]},
+        { cat: "🍫 โกโก้และวนิลาพรีเมียม", items: [
+            {n: "ฮอม", d: "รวมโกโก้ทุกสวนในแพร่"}, {n: "Double Dark Choc", d: "โกโก้แมส Cocoa Diary + ช็อคชิพ"},
+            {n: "Velvet Cocoa Essence", d: "เนื้อนุ่มพิเศษด้วยเนื้อโกโก้จุ้ยซ์"}, {n: "Midnight Cocoa Affair", d: "อัลมอนด์ บิสคอฟ บราวน์นี่"},
+            {n: "Pure Bourbon Vanilla", d: "วนิลาแท้จากมาดากัสการ์"}, {n: "วนิลาธรรมชาติ", d: "สวนในไทย"},
+            {n: "มิ้นท์ช็อคโกแลตชิพ (Craft)", d: "ใบมิ้นท์ธรรมชาติ + Cocoa Mass"}, {n: "ลมหนาว", d: "ไอศกรีมงาขี้ม่อน"}
+        ]},
+        { cat: "🍦 คลาสสิกและโยเกิร์ต", items: [
+            {n: "ช็อคโกแลต", d: ""}, {n: "ดาร์คช็อค", d: ""}, {n: "กะทิสด", d: ""}, {n: "ชาเขียวมัทฉะ", d: ""},
+            {n: "อัสสัมชาไทย", d: ""}, {n: "สตรอว์เบอร์รี่ไวท์ช็อค", d: ""}, {n: "ช็อคโกแลตชิพ", d: ""},
+            {n: "โยเกิร์ตมิกซ์เบอร์รี่", d: ""}, {n: "โยเกิร์ตพีช", d: ""}, {n: "โยเกิร์ต", d: ""}, 
+            {n: "โยเกิร์ตสตรอว์เบอร์รี่", d: ""}, {n: "กล้วยชีส", d: ""}, {n: "กล้วยช็อคชิพ", d: ""}, 
+            {n: "ลิ้นจี่กุหลาบ", d: ""}, {n: "ส้ม", d: ""}, {n: "ครีมชีส", d: ""}, {n: "รัมเรซิ่น", d: ""}
+        ]}
+    ];
+
+    let cart = {};
+    const container = document.getElementById('menu-container');
+
+    menuData.forEach((group, gIdx) => {
+        const title = document.createElement('div');
+        title.className = 'category-title'; title.innerText = group.cat; container.appendChild(title);
+        group.items.forEach((item, iIdx) => {
+            const itemId = `qty-${gIdx}-${iIdx}`;
+            const div = document.createElement('div');
+            div.className = 'menu-item';
+            div.innerHTML = `
+                <div class="menu-info"><h3>${item.n}</h3><p>${item.d}</p><span class="price">฿60</span></div>
+                <div style="display:flex; align-items:center;">
+                    <div class="qty-controls">
+                        <button class="qty-btn" onclick="changeQty('${itemId}', -1)">-</button>
+                        <span id="${itemId}" style="min-width:25px; text-align:center; font-weight:600; font-size:0.9rem;">1</span>
+                        <button class="qty-btn" onclick="changeQty('${itemId}', 1)">+</button>
+                    </div>
+                    <button class="add-btn" onclick="addToCart('${item.n}', 60, '${itemId}')">เลือก</button>
+                </div>`;
+            container.appendChild(div);
+        });
+    });
+
+    window.changeQty = (id, delta) => {
+        let el = document.getElementById(id); let cur = parseInt(el.innerText);
+        if (cur + delta >= 1) el.innerText = cur + delta;
+    };
+
+    window.addToCart = (n, p, id) => {
+        let q = parseInt(document.getElementById(id).innerText);
+        cart[n] = cart[n] ? { ...cart[n], qty: cart[n].qty + q } : { price: p, qty: q };
+        updateCartUI();
+        document.getElementById(id).innerText = "1";
+    };
+
+    function updateCartUI() {
+        const bar = document.getElementById('cart-summary-bar');
+        const list = document.getElementById('mini-cart-list');
+        const items = Object.entries(cart);
+        
+        if (items.length > 0) {
+            bar.classList.add('active');
+            let html = ""; let total = 0;
+            items.forEach(([n, d]) => {
+                total += d.price * d.qty;
+                html += `<div class="mini-item"><span><b>${n}</b> x ${d.qty}</span><span>฿${d.price * d.qty}</span></div>`;
+            });
+            list.innerHTML = html;
+            document.getElementById('cart-total-price').innerText = `฿${total.toLocaleString()}`;
+        } else {
+            bar.classList.remove('active');
+        }
+    }
+
+    window.submitOrder = () => {
+        const itemsArray = Object.entries(cart).map(([n, d]) => `${n} (x${d.qty})`);
+        if (itemsArray.length === 0) return;
+        const total = Object.values(cart).reduce((s, i) => s + (i.price * i.qty), 0);
+        
+        set(push(ref(db, 'orders')), {
+            items: itemsArray.join(", "),
+            table: tableNo,
+            total: "฿" + total,
+            time: new Date().toLocaleTimeString('th-TH')
+        }).then(() => {
+            alert("ได้รับออเดอร์แล้วครับ รอไอศกรีมสักครู่นะครับ 🍦✨");
+            cart = {};
+            updateCartUI();
+        });
+    };
+</script>
+</body>
+</html>

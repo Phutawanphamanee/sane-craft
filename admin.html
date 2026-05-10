@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sene Craft | Admin (Compact + Sound)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --deep-green: #2E3B2F; --brushed-gold: #D4AF37; --warm-cream: #F3EAD4; --error-red: #d9534f; }
+        body { font-family: 'Prompt', sans-serif; background-color: #e9ecef; margin: 0; padding: 15px; }
+        
+        .header { background: var(--deep-green); color: var(--warm-cream); padding: 12px; border-radius: 12px; text-align: center; margin-bottom: 15px; border-bottom: 4px solid var(--brushed-gold); }
+        .header h2 { margin: 0; font-size: 1.2rem; }
+
+        #admin-order-list { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); 
+            gap: 15px; 
+        }
+
+        .order-card { 
+            background: white; border-radius: 12px; padding: 15px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); 
+            display: flex; flex-direction: column; justify-content: space-between;
+            border-top: 4px solid var(--brushed-gold);
+            min-height: 200px;
+            animation: popIn 0.3s ease;
+        }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .table-no { font-weight: 600; color: var(--deep-green); font-size: 1.1rem; }
+        .order-time { color: #999; font-size: 0.75rem; float: right; }
+        
+        .order-items { 
+            font-size: 0.95rem; color: #333; margin: 10px 0; 
+            line-height: 1.4; white-space: pre-line; flex-grow: 1;
+            text-align: left; background: #fdfdfd; padding: 8px; border-radius: 8px;
+        }
+        
+        .total-price { font-weight: 600; color: var(--deep-green); font-size: 1rem; margin-bottom: 10px; display: block; text-align: right;}
+        
+        .button-group { display: flex; gap: 8px; }
+        .btn-done { background: var(--deep-green); color: white; border: none; padding: 10px; border-radius: 8px; cursor: pointer; font-family: 'Prompt'; font-size: 0.9rem; flex: 2; font-weight: 600; }
+        .btn-cancel { background: #fff; color: #bbb; border: 1px solid #ddd; padding: 10px; border-radius: 8px; cursor: pointer; font-family: 'Prompt'; font-size: 0.8rem; flex: 1; }
+        .btn-cancel:hover { background: var(--error-red); color: white; border-color: var(--error-red); }
+    </style>
+</head>
+<body>
+
+<audio id="order-sound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+<div class="header">
+    <h2>🔔 ออเดอร์ (Sene Craft)</h2>
+</div>
+
+<div id="admin-order-list">
+    <p style="text-align:center; grid-column: 1/-1; color:#999; margin-top:20px;">กำลังโหลดออเดอร์...</p>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, onValue, push, set, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = { databaseURL: "https://sene-craft-icecream-default-rtdb.asia-southeast1.firebasedatabase.app/" };
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    let lastCount = 0;
+    let firstLoad = true;
+
+    onValue(ref(db, 'orders'), (snapshot) => {
+        const data = snapshot.val();
+        const listDiv = document.getElementById('admin-order-list');
+        
+        if (!data) {
+            listDiv.innerHTML = '<p style="text-align:center; grid-column: 1/-1; color:#999; margin-top:50px;">📭 ไม่มีออเดอร์ค้าง</p>';
+            lastCount = 0;
+            firstLoad = false;
+            return;
+        }
+
+        const keys = Object.keys(data);
+        const currentCount = keys.length;
+
+        // 🔊 ระบบเสียง: จะดังเฉพาะเมื่อมีออเดอร์เพิ่มขึ้น และไม่ใช่การโหลดครั้งแรกของหน้าเว็บ
+        if (!firstLoad && currentCount > lastCount) {
+            const sound = document.getElementById('order-sound');
+            sound.play().catch(e => console.log("กรุณาคลิกหน้าจอ 1 ครั้งเพื่อให้เสียงทำงาน"));
+        }
+
+        lastCount = currentCount;
+        firstLoad = false;
+
+        let html = '';
+        keys.reverse().forEach(key => {
+            const order = data[key];
+            html += `
+                <div class="order-card">
+                    <div>
+                        <span class="order-time">${order.time}</span>
+                        <span class="table-no">📍 โต๊ะ ${order.table}</span>
+                        <div class="order-items">${order.items.replace(/, /g, '\n')}</div>
+                    </div>
+                    <div>
+                        <span class="total-price">ยอดรวม: ${order.total}</span>
+                        <div class="button-group">
+                            <button class="btn-cancel" onclick="cancelOrder('${key}')">ลบ</button>
+                            <button class="btn-done" onclick="finishOrder('${key}')">เสิร์ฟแล้ว</button>
+                        </div>
+                    </div>
+                </div>`;
+        });
+        listDiv.innerHTML = html;
+    });
+
+    window.finishOrder = (key) => {
+        onValue(ref(db, `orders/${key}`), (s) => {
+            const val = s.val();
+            if (val) set(push(ref(db, 'history')), val).then(() => remove(ref(db, `orders/${key}`)));
+        }, { onlyOnce: true });
+    };
+
+    window.cancelOrder = (key) => {
+        if(confirm('ยกเลิกออเดอร์นี้?')) remove(ref(db, `orders/${key}`));
+    };
+</script>
+</body>
+</html>

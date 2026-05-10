@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sene Craft | รายงานยอดขาย</title>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --deep-green: #2E3B2F; --brushed-gold: #D4AF37; }
+        body { font-family: 'Prompt', sans-serif; background: #F8F4E9; padding: 20px; margin: 0; }
+        
+        .summary-card { 
+            background: var(--deep-green); 
+            color: white; 
+            padding: 40px 20px; 
+            border-radius: 25px; 
+            text-align: center; 
+            margin-bottom: 25px; 
+            border-bottom: 5px solid var(--brushed-gold); 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .total-amount { font-size: 3.5rem; font-weight: 600; color: var(--brushed-gold); margin: 10px 0; }
+        
+        .history-container { max-width: 800px; margin: 0 auto; }
+        .history-item { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 18px; 
+            margin-bottom: 15px; 
+            border: 1px solid #ddd;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .item-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: flex-start; 
+            border-bottom: 1px solid #eee; 
+            padding-bottom: 10px; 
+            margin-bottom: 10px; 
+        }
+        .item-table { font-weight: 600; color: var(--deep-green); font-size: 1.1rem; }
+        .item-time { color: #888; font-size: 0.8rem; }
+        
+        /* 🍦 ส่วนแสดงเมนูที่เพิ่มเข้ามา */
+        .item-details { 
+            font-size: 1rem; 
+            color: #444; 
+            line-height: 1.6; 
+            white-space: pre-line; /* ทำให้รายการขึ้นบรรทัดใหม่ตามข้อมูลที่ส่งมา */
+            background: #fafafa;
+            padding: 10px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+
+        .item-footer { text-align: right; font-weight: 600; color: var(--deep-green); font-size: 1.1rem; }
+        
+        .btn-clear { background: none; border: 1px solid white; color: white; padding: 8px 25px; border-radius: 20px; cursor: pointer; margin-top: 20px; font-family: 'Prompt'; font-size: 0.9rem; }
+        .btn-clear:hover { background: rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body>
+
+<div class="summary-card">
+    <h2 style="margin:0; font-weight:300; letter-spacing: 1px;">สรุปยอดขายรวมวันนี้</h2>
+    <div class="total-amount" id="total-revenue">0.-</div>
+    <button class="btn-clear" onclick="clearData()">เริ่มวันใหม่ (ล้างข้อมูล)</button>
+</div>
+
+<div class="history-container">
+    <h3 style="color: var(--deep-green); margin-bottom: 15px; display: flex; align-items: center;">
+        <span style="margin-right: 10px;">📜</span> ประวัติการสั่งซื้อ
+    </h3>
+    <div id="history-list"></div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = { 
+        databaseURL: "https://sene-craft-icecream-default-rtdb.asia-southeast1.firebasedatabase.app/" 
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    onValue(ref(db, 'history'), (snapshot) => {
+        const data = snapshot.val();
+        let total = 0; 
+        let html = '';
+        
+        if (data) {
+            // เรียงจากใหม่ไปเก่า
+            Object.values(data).reverse().forEach(order => {
+                // คำนวณยอดรวม
+                const priceMatch = order.total.replace(/[^0-9]/g, '');
+                const price = parseInt(priceMatch) || 0;
+                total += price;
+
+                // จัดรูปแบบรายการเมนูให้ขึ้นบรรทัดใหม่
+                const menuList = order.items ? order.items.replace(/, /g, '\n') : 'ไม่มีข้อมูลเมนู';
+
+                html += `
+                <div class="history-item">
+                    <div class="item-header">
+                        <div>
+                            <span class="item-table">📍 โต๊ะที่ ${order.table}</span><br>
+                            <span class="item-time">⏰ ${order.time}</span>
+                        </div>
+                    </div>
+                    <div class="item-details">
+                        ${menuList}
+                    </div>
+                    <div class="item-footer">
+                        ยอดรวม: ${order.total}
+                    </div>
+                </div>`;
+            });
+        }
+        
+        document.getElementById('total-revenue').innerText = total.toLocaleString() + ".-";
+        document.getElementById('history-list').innerHTML = html || '<p style="text-align:center; color:#999; margin-top:50px;">ยังไม่มีประวัติการขายในวันนี้</p>';
+    });
+
+    window.clearData = () => { 
+        if(confirm('⚠️ คุณต้องการล้างข้อมูลประวัติทั้งหมดเพื่อเริ่มวันใหม่ใช่หรือไม่?')) {
+            remove(ref(db, 'history')); 
+        }
+    };
+</script>
+</body>
+</html>

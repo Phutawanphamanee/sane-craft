@@ -6,8 +6,8 @@
     <title>Sene Craft Ice Cream</title>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600&display=swap" rel="stylesheet">
     <style>
-        :root { --deep-green: #2E3B2F; --brushed-gold: #D4AF37; --warm-cream: #F3EAD4; --bg: #F8F4E9; }
-        body { font-family: 'Prompt', sans-serif; background-color: var(--bg); margin: 0; padding-bottom: 180px; color: #333; overflow-x: hidden; }
+        :root { --deep-green: #2E3B2F; --brushed-gold: #D4AF37; --warm-cream: #F3EAD4; --bg: #F8F4E9; --error: #e74c3c; }
+        body { font-family: 'Prompt', sans-serif; background-color: var(--bg); margin: 0; padding-bottom: 220px; color: #333; overflow-x: hidden; }
         
         .header { background: var(--deep-green); padding: 30px; text-align: center; border-bottom: 5px solid var(--brushed-gold); position: sticky; top: 0; z-index: 1000; }
         .header h1 { color: var(--warm-cream); margin: 0; font-size: 1.5rem; letter-spacing: 2px; }
@@ -26,46 +26,64 @@
         .qty-btn { border: none; background: white; width: 28px; height: 28px; border-radius: 50%; font-size: 1rem; cursor: pointer; color: var(--deep-green); box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-weight: bold; }
         .add-btn { background: var(--deep-green); color: var(--warm-cream); border: none; padding: 10px 18px; border-radius: 12px; cursor: pointer; font-family: 'Prompt'; font-weight: 600; margin-left: 8px; font-size: 0.9rem; }
 
-        /* 🛒 Floating Cart Bar */
         .cart-summary-bar { 
             position: fixed; bottom: 0; width: 100%; background: white; 
             box-shadow: 0 -10px 30px rgba(0,0,0,0.15); z-index: 1001;
-            border-radius: 30px 30px 0 0; padding: 20px; box-sizing: border-box;
+            border-radius: 30px 30px 0 0; padding: 20px 20px 30px; box-sizing: border-box;
             transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
             transform: translateY(100%); 
         }
         .cart-summary-bar.active { transform: translateY(0); }
         
-        .mini-cart-list { max-height: 120px; overflow-y: auto; margin-bottom: 15px; font-size: 0.85rem; color: #555; border-bottom: 1px solid #eee; padding-bottom: 10px; }
-        .mini-item { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 2px 0; }
+        .cart-header-title { font-weight: 600; color: var(--deep-green); font-size: 1.1rem; margin-bottom: 15px; }
+        .mini-cart-list { max-height: 180px; overflow-y: auto; margin-bottom: 15px; font-size: 0.85rem; color: #555; border-top: 1px solid #eee; border-bottom: 1px solid #eee; padding: 10px 0; }
+        
+        /* จัด Layout รายการในรถเข็นใหม่ */
+        .mini-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #f5f5f5; }
+        .mini-item-info { flex: 1; }
+        .mini-item-name { font-weight: 600; color: var(--deep-green); font-size: 0.9rem; display: block; }
+        .mini-item-sub { color: #888; font-size: 0.8rem; }
+        
+        .mini-item-right { display: flex; align-items: center; gap: 15px; }
+        .mini-item-price { font-weight: 600; color: var(--brushed-gold); font-size: 1rem; }
 
-        .cart-footer { display: flex; justify-content: space-between; align-items: center; }
-        .total-amount { display: block; font-size: 1.4rem; font-weight: 600; color: var(--deep-green); }
+        /* 🗑️ ปุ่มรูปถังขยะสีแดง ไว้ด้านขวาสุด */
+        .remove-item-btn { 
+            background: #fff1f0; border: 1px solid #ffa39e; 
+            color: var(--error); cursor: pointer; 
+            font-size: 1.1rem; width: 35px; height: 35px;
+            border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s;
+        }
+        .remove-item-btn:active { background: var(--error); color: white; transform: scale(0.9); }
+
+        .cart-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+        .total-amount { display: block; font-size: 1.6rem; font-weight: 600; color: var(--deep-green); }
         .btn-submit-order { 
             background: var(--deep-green); color: var(--warm-cream); border: none; 
-            padding: 14px 35px; border-radius: 15px; font-size: 1rem; 
-            font-weight: 600; cursor: pointer; box-shadow: 0 4px 15px rgba(46, 59, 47, 0.3);
+            padding: 16px 40px; border-radius: 18px; font-size: 1rem; 
+            font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(46, 59, 47, 0.3);
         }
     </style>
 </head>
 <body>
 
 <div class="header">
-    <h1>🍦 SENE CRAFT ICE CREAM</h1>
-    <div id="table-display" class="table-badge">📍 โต๊ะที่: กำลังโหลด...</div>
+    <h1>🍦 SENE CRAFT</h1>
+    <div id="table-display" class="table-badge">📍 โต๊ะที่: ...</div>
 </div>
 
 <div class="container" id="menu-container"></div>
 
 <div class="cart-summary-bar" id="cart-summary-bar">
-    <div style="text-align: center; margin-bottom: 10px; color: #ccc;">⎯⎯⎯⎯</div>
+    <div class="cart-header-title">🛒 ตรวจสอบรายการ</div>
     <div class="mini-cart-list" id="mini-cart-list"></div>
     <div class="cart-footer">
         <div class="total-info">
-            <span style="font-size: 0.75rem; color: #888; display: block;">ยอดรวม</span>
+            <span style="font-size: 0.8rem; color: #888; display: block;">ราคารวม</span>
             <span class="total-amount" id="cart-total-price">฿0</span>
         </div>
-        <button class="btn-submit-order" onclick="submitOrder()">ส่งออเดอร์ไปที่ครัว</button>
+        <button class="btn-submit-order" onclick="submitOrder()">ส่งออเดอร์</button>
     </div>
 </div>
 
@@ -78,7 +96,7 @@
     const db = getDatabase(app);
 
     const urlParams = new URLSearchParams(window.location.search);
-    let tableNo = urlParams.get('table') || "0 (Walk-in)";
+    let tableNo = urlParams.get('table') || "Walk-in";
     document.getElementById('table-display').innerText = "📍 โต๊ะที่: " + tableNo;
 
     const menuData = [
@@ -144,6 +162,13 @@
         document.getElementById(id).innerText = "1";
     };
 
+    window.removeFromCart = (name) => {
+        if(confirm(`ลบรายการ "${name}" ?`)) {
+            delete cart[name];
+            updateCartUI();
+        }
+    };
+
     function updateCartUI() {
         const bar = document.getElementById('cart-summary-bar');
         const list = document.getElementById('mini-cart-list');
@@ -154,7 +179,17 @@
             let html = ""; let total = 0;
             items.forEach(([n, d]) => {
                 total += d.price * d.qty;
-                html += `<div class="mini-item"><span><b>${n}</b> x ${d.qty}</span><span>฿${d.price * d.qty}</span></div>`;
+                html += `
+                <div class="mini-item">
+                    <div class="mini-item-info">
+                        <span class="mini-item-name">${n}</span>
+                        <span class="mini-item-sub">฿${d.price} x ${d.qty}</span>
+                    </div>
+                    <div class="mini-item-right">
+                        <span class="mini-item-price">฿${d.price * d.qty}</span>
+                        <button class="remove-item-btn" onclick="removeFromCart('${n}')">🗑️</button>
+                    </div>
+                </div>`;
             });
             list.innerHTML = html;
             document.getElementById('cart-total-price').innerText = `฿${total.toLocaleString()}`;
@@ -168,13 +203,15 @@
         if (itemsArray.length === 0) return;
         const total = Object.values(cart).reduce((s, i) => s + (i.price * i.qty), 0);
         
+        if(!confirm(`ส่งออเดอร์รวม ฿${total.toLocaleString()} ไปที่ครัว?`)) return;
+
         set(push(ref(db, 'orders')), {
             items: itemsArray.join(", "),
             table: tableNo,
-            total: "฿" + total,
+            total: "฿" + total.toLocaleString(),
             time: new Date().toLocaleTimeString('th-TH')
         }).then(() => {
-            alert("ได้รับออเดอร์แล้วครับ รอไอศกรีมสักครู่นะครับ 🍦✨");
+            alert("ส่งออเดอร์เรียบร้อยครับ! 🍦");
             cart = {};
             updateCartUI();
         });
